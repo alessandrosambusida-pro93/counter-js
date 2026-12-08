@@ -4,6 +4,16 @@ const appContainer = document.getElementById("app");
 // Definisco una chiave legata al progetto, perché il localStorage è condiviso da tutte le pagine dello stesso dominio
 const STORAGE_KEY = "counter-js:valore";
 
+// Definisco per quanti millisecondi resta visibile un messaggio nella pagina
+const DURATA_MESSAGGIO = 3000;
+
+// Definisco per quanti millisecondi il pulsante di azzeramento resta in attesa di conferma
+const DURATA_CONFERMA = 4000;
+
+// Definisco i due testi del pulsante di azzeramento: quello normale e quello di conferma
+const TESTO_AZZERA = "Azzera";
+const TESTO_CONFERMA = "Confermi?";
+
 // Definisco la funzione dedicata esclusivamente alla creazione dinamica del DOM
 function creaInterfacciaCounter() {
   // Creo la card principale che ospiterà l'intera interfaccia
@@ -33,12 +43,11 @@ function creaInterfacciaCounter() {
   btnDecrementa.setAttribute("aria-label", "Diminuisci il valore del contatore");
   btnDecrementa.textContent = "−";
 
-  // Creo il pulsante per resettare il valore a zero
+  // Creo il pulsante per azzerare il valore: il testo visibile fa anche da nome per gli screen reader
   const btnReset = document.createElement("button");
   btnReset.type = "button";
   btnReset.classList.add("btn", "btn-reset");
-  btnReset.setAttribute("aria-label", "Azzera il valore del contatore");
-  btnReset.textContent = "Reset";
+  btnReset.textContent = TESTO_AZZERA;
 
   // Creo il pulsante per aumentare il valore
   const btnIncrementa = document.createElement("button");
@@ -50,8 +59,13 @@ function creaInterfacciaCounter() {
   // Assemblo i pulsanti nel loro contenitore
   gruppoPulsanti.append(btnDecrementa, btnReset, btnIncrementa);
 
+  // Creo l'area in cui mostro i messaggi per qualche secondo, annunciati anche dagli screen reader
+  const areaMessaggio = document.createElement("p");
+  areaMessaggio.classList.add("counter-message");
+  areaMessaggio.setAttribute("role", "status");
+
   // Assemblo tutti gli elementi nella card principale
-  counterCard.append(titolo, displayValore, gruppoPulsanti);
+  counterCard.append(titolo, displayValore, gruppoPulsanti, areaMessaggio);
 
   // Inserisco la card nella pagina web
   appContainer.appendChild(counterCard);
@@ -61,13 +75,33 @@ function creaInterfacciaCounter() {
     displayValore,
     btnDecrementa,
     btnReset,
-    btnIncrementa
+    btnIncrementa,
+    areaMessaggio
   };
+}
+
+// Leggo il dato salvato in sicurezza: se il browser blocca il localStorage, restituisco null come se non ci fosse nulla
+function leggiDatoSalvato() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch (errore) {
+    console.warn("Lettura del salvataggio non disponibile: parto da 0.", errore);
+    return null;
+  }
+}
+
+// Salvo il valore in sicurezza: se il browser blocca il localStorage, il contatore continua a funzionare senza memorizzarlo
+function salvaValore(valore) {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(valore));
+  } catch (errore) {
+    console.warn("Salvataggio non disponibile: il valore non verrà ricordato.", errore);
+  }
 }
 
 // Recupero l'eventuale valore salvato e lo accetto solo se è un intero sicuro e non negativo
 function caricaValoreIniziale() {
-  const datoSalvato = localStorage.getItem(STORAGE_KEY);
+  const datoSalvato = leggiDatoSalvato();
 
   // Se non trovo nessun valore salvato, parto da 0
   if (datoSalvato === null) {
@@ -94,7 +128,44 @@ let conteggio = caricaValoreIniziale();
 // Aggiorno contemporaneamente l'interfaccia visiva e il salvataggio locale
 function aggiornaCounter() {
   elementiUI.displayValore.textContent = String(conteggio);
-  localStorage.setItem(STORAGE_KEY, String(conteggio));
+  salvaValore(conteggio);
+
+  // Quando il valore cambia, un'eventuale conferma di azzeramento in sospeso non è più valida
+  annullaConfermaReset();
+}
+
+// Conservo il timer del messaggio corrente per poterlo annullare se ne arriva uno nuovo
+let timerMessaggio = null;
+
+// Mostro un messaggio sotto il contatore e lo nascondo dopo qualche secondo
+function mostraMessaggio(testo) {
+  clearTimeout(timerMessaggio);
+  elementiUI.areaMessaggio.textContent = testo;
+
+  timerMessaggio = setTimeout(() => {
+    elementiUI.areaMessaggio.textContent = "";
+  }, DURATA_MESSAGGIO);
+}
+
+// Tengo traccia della conferma di azzeramento e del timer che la fa scadere
+let inAttesaDiConferma = false;
+let timerConferma = null;
+
+// Riporto il pulsante di azzeramento al suo stato iniziale
+function annullaConfermaReset() {
+  clearTimeout(timerConferma);
+  inAttesaDiConferma = false;
+  elementiUI.btnReset.textContent = TESTO_AZZERA;
+  elementiUI.btnReset.classList.remove("btn-reset--conferma");
+}
+
+// Trasformo il pulsante di azzeramento in una richiesta di conferma che scade dopo qualche secondo
+function chiediConfermaReset() {
+  inAttesaDiConferma = true;
+  elementiUI.btnReset.textContent = TESTO_CONFERMA;
+  elementiUI.btnReset.classList.add("btn-reset--conferma");
+  mostraMessaggio("Premi di nuovo per azzerare il contatore.");
+  timerConferma = setTimeout(annullaConfermaReset, DURATA_CONFERMA);
 }
 
 // Gestisco l'aumento del valore al click sul pulsante +
@@ -109,23 +180,24 @@ function gestisciDecremento() {
     conteggio -= 1;
     aggiornaCounter();
   } else {
-    alert("Il contatore è già a 0: non è possibile scendere sotto questo valore.");
+    mostraMessaggio("Il contatore è già a 0: non può scendere sotto.");
   }
 }
 
-// Gestisco l'azzeramento del contatore previa conferma dell'utente
+// Gestisco l'azzeramento in due clic: il primo chiede conferma, il secondo azzera davvero
 function gestisciReset() {
   if (conteggio === 0) {
-    alert("Il contatore è già impostato a 0.");
+    mostraMessaggio("Il contatore è già impostato a 0.");
     return;
   }
 
-  const confermaAzzeramento = confirm("Sei sicuro di voler azzerare il contatore?");
-
-  if (confermaAzzeramento) {
-    conteggio = 0;
-    aggiornaCounter();
+  if (!inAttesaDiConferma) {
+    chiediConfermaReset();
+    return;
   }
+
+  conteggio = 0;
+  aggiornaCounter();
 }
 
 // Collego gli ascoltatori di eventi ai tre pulsanti
