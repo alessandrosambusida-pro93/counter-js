@@ -14,6 +14,21 @@ const DURATA_CONFERMA = 4000;
 const TESTO_AZZERA = "Azzera";
 const TESTO_CONFERMA = "Confermi?";
 
+// Creo un pulsante già pronto ricevendo come parametri solo i dati che cambiano da un pulsante all'altro
+function creaPulsante(testo, classe, etichetta) {
+  const pulsante = document.createElement("button");
+  pulsante.type = "button";
+  pulsante.classList.add("btn", classe);
+  pulsante.textContent = testo;
+
+  // Aggiungo l'etichetta per gli screen reader solo quando il testo visibile da solo non basta a descrivere il pulsante
+  if (etichetta) {
+    pulsante.setAttribute("aria-label", etichetta);
+  }
+
+  return pulsante;
+}
+
 // Definisco la funzione dedicata esclusivamente alla creazione dinamica del DOM
 function creaInterfacciaCounter() {
   // Creo la card principale che ospiterà l'intera interfaccia
@@ -36,25 +51,10 @@ function creaInterfacciaCounter() {
   const gruppoPulsanti = document.createElement("div");
   gruppoPulsanti.classList.add("counter-controls");
 
-  // Creo il pulsante per diminuire il valore
-  const btnDecrementa = document.createElement("button");
-  btnDecrementa.type = "button";
-  btnDecrementa.classList.add("btn", "btn-decrement");
-  btnDecrementa.setAttribute("aria-label", "Diminuisci il valore del contatore");
-  btnDecrementa.textContent = "−";
-
-  // Creo il pulsante per azzerare il valore: il testo visibile fa anche da nome per gli screen reader
-  const btnReset = document.createElement("button");
-  btnReset.type = "button";
-  btnReset.classList.add("btn", "btn-reset");
-  btnReset.textContent = TESTO_AZZERA;
-
-  // Creo il pulsante per aumentare il valore
-  const btnIncrementa = document.createElement("button");
-  btnIncrementa.type = "button";
-  btnIncrementa.classList.add("btn", "btn-increment");
-  btnIncrementa.setAttribute("aria-label", "Aumenta il valore del contatore");
-  btnIncrementa.textContent = "+";
+  // Creo i tre pulsanti: ai simboli − e + aggiungo un'etichetta, mentre per "Azzera" il testo visibile fa già da nome
+  const btnDecrementa = creaPulsante("−", "btn-decrement", "Diminuisci il valore del contatore");
+  const btnReset = creaPulsante(TESTO_AZZERA, "btn-reset");
+  const btnIncrementa = creaPulsante("+", "btn-increment", "Aumenta il valore del contatore");
 
   // Assemblo i pulsanti nel loro contenitore
   gruppoPulsanti.append(btnDecrementa, btnReset, btnIncrementa);
