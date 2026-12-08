@@ -1,8 +1,8 @@
 // Seleziono il contenitore principale presente nell'HTML
 const appContainer = document.getElementById("app");
 
-// Definisco la chiave per memorizzare il valore nel browser
-const STORAGE_KEY = "counter_valore_salvato";
+// Definisco una chiave legata al progetto, perché il localStorage è condiviso da tutte le pagine dello stesso dominio
+const STORAGE_KEY = "counter-js:valore";
 
 // Definisco la funzione dedicata esclusivamente alla creazione dinamica del DOM
 function creaInterfacciaCounter() {
@@ -65,20 +65,23 @@ function creaInterfacciaCounter() {
   };
 }
 
-// Recupero in sicurezza l'eventuale valore salvato in precedenza nel localStorage
+// Recupero l'eventuale valore salvato e lo accetto solo se è un intero sicuro e non negativo
 function caricaValoreIniziale() {
   const datoSalvato = localStorage.getItem(STORAGE_KEY);
 
+  // Se non trovo nessun valore salvato, parto da 0
   if (datoSalvato === null) {
     return 0;
   }
 
   const numeroConvertito = Number(datoSalvato);
 
-  if (!Number.isNaN(numeroConvertito) && numeroConvertito >= 0) {
+  // Con Number.isSafeInteger scarto in un solo controllo decimali, NaN, Infinity e numeri troppo grandi da incrementare con precisione
+  if (Number.isSafeInteger(numeroConvertito) && numeroConvertito >= 0) {
     return numeroConvertito;
   }
 
+  // Se il valore salvato non è valido, riparto da 0
   return 0;
 }
 
